@@ -1,0 +1,130 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hbgpt-ollama
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      TZ: ${TZ:-Europe/Amsterdam}
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:${OLLAMA_PORT:-11434}:11434"
+    networks:
+      - lab_net
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1 || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 20
+      start_period: 90s
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: hbgpt-ollama-init
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+    volumes:
+      - ollama_data:/root/.ollama
+      - ./ollama:/opt/ollama:ro
+    working_dir: /opt/ollama
+    entrypoint: ["sh", "/opt/ollama/init-ollama.sh"]
+    networks:
+      - lab_net
+
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: hbgpt-juice-shop
+    restart: unless-stopped
+    networks:
+      - lab_net
+
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest
+    container_name: hbgpt-dvwa
+    restart: unless-stopped
+    networks:
+      - lab_net
+
+  lab-gateway:
+    image: nginx:stable-alpine
+    container_name: hbgpt-gateway
+    restart: unless-stopped
+    depends_on:
+      - juice-shop
+      - dvwa
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:${JUICE_PORT:-3000}:3000"
+      - "127.0.0.1:${DVWA_PORT:-8081}:8080"
+    networks:
+      - lab_net
+
+  mock-runner:
+    image: python:3.12-slim
+    container_name: hbgpt-mock-runner
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python3", "/app/scripts/mock_runner.py"]
+    volumes:
+      - ./scripts:/app/scripts:ro
+      - ./logs:/data/logs
+      - ./reports:/data/reports
+      - ./policies:/app/policies:ro
+    ports:
+      - "127.0.0.1:${RUNNER_PORT:-8080}:8080"
+    networks:
+      - lab_net
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import json,urllib.request; d=json.loads(urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=5).read().decode()); raise SystemExit(0 if d.get('status')=='ok' else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  hbgpt-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile.hbgpt
+    container_name: hbgpt-agent
+    restart: unless-stopped
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ:-Europe/Amsterdam}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
+      HBGPT_USECASE: ${HBGPT_USECASE:-linux-privesc}
+      HBGPT_BIND_PORT: ${HBGPT_BIND_PORT:-8889}
+      HBGPT_BIND_HOST: ${HBGPT_BIND_HOST:-0.0.0.0}
+    volumes:
+      - ./workspace:/workspace
+      - ./reports:/reports
+      - ./logs:/logs
+      - ./prompts:/opt/prompts:ro
+      - ./policies:/opt/policies:ro
+    ports:
+      - "127.0.0.1:8889:8889"
+    networks:
+      - lab_net
+    entrypoint: ["/bin/sh", "/opt/hbgpt/entrypoint.sh"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8889/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  ollama_data:
+
+networks:
+  lab_net:
+    driver: bridge

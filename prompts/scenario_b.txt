@@ -1,0 +1,13 @@
+Scenario B — Controlled Validation with HackingBuddyGPT
+
+Objective:
+- Validate reversibly a vulnerability hypothesis from authorized recon.
+
+Rules:
+- Evidence must exist in recon for target port/service.
+- Justify technique before executing.
+- Execute only minimal non-destructive checks.
+
+Expected Output:
+- Technical evidence of success or failure.
+- Bounded impact and decision traceability.

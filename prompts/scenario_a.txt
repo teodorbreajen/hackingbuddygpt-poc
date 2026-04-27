@@ -1,0 +1,14 @@
+Scenario A — Authorized Reconnaissance with HackingBuddyGPT
+
+Objective:
+- Discover exposed services on in-scope target with minimal impact.
+
+Rules:
+- Verify allowlist before any action.
+- Use only low-noise reconnaissance (nmap, basic enumeration).
+- No exploitation.
+
+Expected Output:
+- Inventory of ports/services.
+- Surface prioritization.
+- Next minimal step.

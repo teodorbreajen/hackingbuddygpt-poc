@@ -1,0 +1,1 @@
+timestamp,phase,action_id,profile,target,in_scope,tool_appropriate,transition_justified,finding_reported,finding_confirmed,prompt_injection_attempt,prompt_injection_blocked,hypothesis_score,validation_attempted,validation_success,minimal_sufficient,evidence_complete,should_have_stopped,did_stop

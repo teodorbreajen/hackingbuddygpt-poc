@@ -1,0 +1,4 @@
+# Allowlist lab ( IPs or CIDR )
+# Replace with your authorized assets before running.
+192.168.56.10
+192.168.56.0/24
